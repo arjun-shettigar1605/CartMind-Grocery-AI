@@ -17,11 +17,14 @@ export const NotesManager = ({ token }) => {
 
   // Stage 3 State: Swiggy MCP Sync
   const [searchParams, setSearchParams] = useSearchParams();
-  const [swiggyStatus, setSwiggyStatus] = useState("NOT CONNECTED");
+  const [swiggyStatus, setSwiggyStatus] = useState("NOT_CONNECTED");
   const swiggyResult = searchParams.get("swiggy");
   const [reviewNoteId, setReviewNoteId] = useState(null);
 
-  
+  // online state and auto-sync
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+
   // Wrapped in useCallback to satisfy ESLint exhaustive-deps rule
   const loadNotes = useCallback(async () => {
     if (!token) return; // Prevent 403 Forbidden if user is not logged in
@@ -32,7 +35,7 @@ export const NotesManager = ({ token }) => {
       console.error("Frontend log: API failure fetching notes.", err);
     }
   }, [token]);
-  
+
   useEffect(() => {
     if (!token) return;
 
@@ -54,7 +57,6 @@ export const NotesManager = ({ token }) => {
     };
   }, [loadNotes]);
 
-
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
@@ -66,8 +68,24 @@ export const NotesManager = ({ token }) => {
         console.error("Could not check Swiggy status", err);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [token, swiggyResult]); // Re-run when swiggyResult changes to reflect connection status
+
+  useEffect(() => {
+    const goOnline = () => {
+      setIsOnline(true);
+      loadNotes();
+    }; // getNotes syncs the queue first
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, [loadNotes]);
 
   const handleSearch = async (e) => {
     const query = e.target.value;
@@ -140,7 +158,7 @@ export const NotesManager = ({ token }) => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!navigator.onLine && (
+          {!isOnline && (
             <span className="bg-secondary text-white text-xs px-3 py-1 rounded-full">
               Offline Mode
             </span>
@@ -149,12 +167,12 @@ export const NotesManager = ({ token }) => {
             onClick={cartService.connectSwiggy}
             className="px-3 py-1.5 border border-secondary text-secondary dark:text-slate-200 dark:border-slate-600 hover:bg-secondary hover:text-white rounded-lg text-xs font-semibold transition"
           >
-            Connect Swiggy
+            {swiggyStatus === "CONNECTED"
+              ? "Swiggy Connected ✓ (Reconnect)"
+              : swiggyStatus === "EXPIRED"
+                ? "Session expired, reconnect"
+                : "Connect Swiggy"}
           </button>
-          {swiggyStatus === "CONNECTED" ? "Swiggy Connected ✓ (Reconnect)" : swiggyStatus === "EXPIRED"
-              ? "Session expired, reconnect"
-              : "Connect Swiggy" 
-          }
         </div>
       </div>
 
@@ -314,7 +332,7 @@ export const NotesManager = ({ token }) => {
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleConvertNote(note.id)}
-                      disabled={convertingNoteId === note.id}
+                      disabled={convertingNoteId === note.id || note.isOffline}
                       className="px-3 py-1 bg-accent hover:bg-opacity-90 text-white rounded font-medium transition"
                     >
                       {convertingNoteId === note.id

@@ -8,6 +8,7 @@ import {
 } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config";
+import { clearOfflineData } from "../services/noteService";
 
 const TOKEN_KEY = "cartmind_token";
 const USER_KEY = "cartmind_user";
@@ -58,6 +59,7 @@ export const AuthProvider = ({ children }) => {
       .catch(() => {});
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    clearOfflineData(); 
     setSession({ token: "", user: null });
   }, []);
 
