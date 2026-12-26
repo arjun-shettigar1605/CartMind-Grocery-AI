@@ -59,10 +59,13 @@ logging:
 #       temperature: 0.0 # Deterministic output for parsing
 
 cartmind:
-  mcp:
-    swiggy-instamart-url: https://mcp.swiggy.com/im # Swiggy Instamart Server
   frontend-url: ${FRONTEND_URL:http://localhost:5173} # Frontend URL for CORS and redirects
   ai:
     gemini:
       api-key: ${GEMINI_API_KEY}
       model: ${GEMINI_MODEL:gemini-3-flash-preview}
+  mcp:
+    swiggy-instamart-url: https://mcp.swiggy.com/im # Swiggy Instamart Server
+  security:
+    token-encryption-key: ${TOKEN_ENCRYPTION_KEY} # Key for encrypting Swiggy token
+    token-encryption-salt: ${TOKEN_ENCRYPTION_SALT} # Salt for token encryption
