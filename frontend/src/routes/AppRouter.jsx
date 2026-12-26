@@ -32,9 +32,8 @@ const HomePage = () => (
 export const AppRouter = () => {
   const { theme, toggleTheme } = React.useContext(ThemeContext);
   // Temporary token container until AuthContext state is passed
-  const token = localStorage.getItem("cartmind_token") || "";
 
-  const { user, isAuthenticated, logout } = useAuth();
+  const {token, user, isAuthenticated, logout } = useAuth();
 
 
   return (

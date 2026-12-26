@@ -164,7 +164,7 @@ export const NotesManager = ({ token }) => {
             </span>
           )}
           <button
-            onClick={cartService.connectSwiggy}
+            onClick={() => cartService.connectSwiggy(token)}
             className="px-3 py-1.5 border border-secondary text-secondary dark:text-slate-200 dark:border-slate-600 hover:bg-secondary hover:text-white rounded-lg text-xs font-semibold transition"
           >
             {swiggyStatus === "CONNECTED"
@@ -186,7 +186,9 @@ export const NotesManager = ({ token }) => {
         >
           {swiggyResult === "connected"
             ? "Swiggy account connected successfully."
-            : "Swiggy connection failed. Please try again."}
+            : swiggyResult === "session_lost"
+              ? "Your CartMind session expired. Please try connecting again."
+              : "Swiggy connection failed. Please try again."}
           <button
             className="ml-3 underline"
             onClick={() => setSearchParams({})}

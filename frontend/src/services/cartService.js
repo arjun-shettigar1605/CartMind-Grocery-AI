@@ -14,7 +14,8 @@ export const cartService = {
   /**
    * Redirects the browser to initiate the Swiggy OAuth 2.1 authorization code flow.
    */
-  connectSwiggy: () => {
+  connectSwiggy: async (token) => {
+    await axios.post(`${CART_API_URL}/swiggy-session`, {}, authConfig(token));
     window.location.href = OAUTH_CONNECT_URL;
   },
 
