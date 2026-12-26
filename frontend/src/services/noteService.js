@@ -1,88 +1,141 @@
-import axios from 'axios';
-import { API_BASE_URL } from '../config';
+import axios from "axios";
+import { API_BASE_URL } from "../config";
 
 const API_URL = `${API_BASE_URL}/notes`;
-const OFFLINE_KEY = 'cartmind_offline_notes';
+const CACHE_KEY = "cartmind_notes_cache";
+const PENDING_CREATES_KEY = "cartmind_pending_creates";
+const PENDING_DELETES_KEY = "cartmind_pending_deletes";
 
-// Helper to handle offline storage
-const getOfflineNotes = () => JSON.parse(localStorage.getItem(OFFLINE_KEY) || '[]');
-const setOfflineNotes = (notes) => localStorage.setItem(OFFLINE_KEY, JSON.stringify(notes));
+const read = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "[]");
+  } catch {
+    return [];
+  }
+};
+const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+const authHeaders = (token) => ({
+  headers: { Authorization: `Bearer ${token}` },
+});
+
+// Server notes + queued offline notes, minus notes queued for deletion
+const merge = (serverNotes) => {
+  const deleted = new Set(read(PENDING_DELETES_KEY));
+  const pending = read(PENDING_CREATES_KEY).map((n) => ({
+    ...n,
+    isOffline: true,
+  }));
+  return [...pending, ...serverNotes.filter((n) => !deleted.has(n.id))];
+};
+
+export const clearOfflineData = () => {
+  [CACHE_KEY, PENDING_CREATES_KEY, PENDING_DELETES_KEY].forEach((k) =>
+    localStorage.removeItem(k),
+  );
+};
 
 export const noteService = {
-  // Fetch notes with offline fallback
-  getNotes: async (token) => {
-    if (!navigator.onLine) {
-      console.warn('Frontend log: Offline mode active. Serving notes from local storage.');
-      return getOfflineNotes();
-    }
+  syncPending: async (token) => {
+    if (!navigator.onLine) return;
 
+    const remainingCreates = [];
+    for (const note of read(PENDING_CREATES_KEY)) {
+      try {
+        await axios.post(
+          API_URL,
+          { title: note.title, rawContent: note.rawContent },
+          authHeaders(token),
+        );
+      } catch (error) {
+        console.error(
+          "Frontend log: could not sync offline note; keeping it queued.",
+          error,
+        );
+        remainingCreates.push(note);
+      }
+    }
+    write(PENDING_CREATES_KEY, remainingCreates);
+
+    const remainingDeletes = [];
+    for (const id of read(PENDING_DELETES_KEY)) {
+      try {
+        await axios.delete(`${API_URL}/${id}`, authHeaders(token));
+      } catch (error) {
+        // 400/404 means the note is already gone on the server, so the delete is effectively done
+        if (![400, 404].includes(error.response?.status))
+          remainingDeletes.push(id);
+      }
+    }
+    write(PENDING_DELETES_KEY, remainingDeletes);
+  },
+
+  getNotes: async (token) => {
+    if (!navigator.onLine) return merge(read(CACHE_KEY));
     try {
-      const response = await axios.get(API_URL, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setOfflineNotes(response.data); // Update offline cache
-      return response.data;
+      await noteService.syncPending(token);
+      const response = await axios.get(API_URL, authHeaders(token));
+      write(CACHE_KEY, response.data);
+      return merge(response.data);
     } catch (error) {
-      console.error('Frontend log: API failure fetching notes. Falling back to offline cache.', error);
-      return getOfflineNotes();
+      console.error(
+        "Frontend log: API failure fetching notes. Using local cache.",
+        error,
+      );
+      return merge(read(CACHE_KEY));
     }
   },
 
-  // Create note with offline support
   createNote: async (noteData, token) => {
     if (!navigator.onLine) {
-      console.warn('Frontend log: Offline mode active. Saving note locally.');
-      const localNotes = getOfflineNotes();
-      const tempNote = { ...noteData, id: Date.now(), isOffline: true, createdAt: new Date().toISOString() };
-      const updated = [tempNote, ...localNotes];
-      setOfflineNotes(updated);
-      return tempNote;
+      const tempNote = {
+        id: `offline-${Date.now()}`,
+        title: noteData.title,
+        rawContent: noteData.rawContent,
+        createdAt: new Date().toISOString(),
+      };
+      write(PENDING_CREATES_KEY, [...read(PENDING_CREATES_KEY), tempNote]);
+      return { ...tempNote, isOffline: true };
     }
-
-    const response = await axios.post(API_URL, noteData, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    return response.data;
+    return (await axios.post(API_URL, noteData, authHeaders(token))).data;
   },
 
-  // Search notes
   searchNotes: async (query, token) => {
+    const q = query.toLowerCase();
     if (!navigator.onLine) {
-      const localNotes = getOfflineNotes();
-      return localNotes.filter(n => 
-        n.title.toLowerCase().includes(query.toLowerCase()) || 
-        n.rawContent.toLowerCase().includes(query.toLowerCase())
+      return merge(read(CACHE_KEY)).filter(
+        (n) =>
+          n.title.toLowerCase().includes(q) ||
+          n.rawContent.toLowerCase().includes(q),
       );
     }
-
-    const response = await axios.get(`${API_URL}/search?q=${encodeURIComponent(query)}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    const response = await axios.get(
+      `${API_URL}/search?q=${encodeURIComponent(query)}`,
+      authHeaders(token),
+    );
     return response.data;
   },
 
-  // Delete note
   deleteNote: async (id, token) => {
-    if (!navigator.onLine) {
-      const localNotes = getOfflineNotes().filter(n => n.id !== id);
-      setOfflineNotes(localNotes);
+    if (typeof id === "string" && id.startsWith("offline-")) {
+      write(
+        PENDING_CREATES_KEY,
+        read(PENDING_CREATES_KEY).filter((n) => n.id !== id),
+      );
       return;
     }
-
-    await axios.delete(`${API_URL}/${id}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    if (!navigator.onLine) {
+      write(PENDING_DELETES_KEY, [...read(PENDING_DELETES_KEY), id]);
+      return;
+    }
+    await axios.delete(`${API_URL}/${id}`, authHeaders(token));
   },
 
   convertNoteToCart: async (noteId, token) => {
-    try {
-      const response = await axios.post(`${API_URL}/${noteId}/convert`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      return response.data;
-    } catch (error) {
-      console.error('Frontend log: API failure during LLM conversion.', error);
-      throw error;
-    }
-  }
+    const response = await axios.post(
+      `${API_URL}/${noteId}/convert`,
+      {},
+      authHeaders(token),
+    );
+    return response.data;
+  },
 };
