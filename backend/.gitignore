@@ -35,3 +35,5 @@ build/
 
 .env
 .env.*
+run-local.ps1
+!.env.example

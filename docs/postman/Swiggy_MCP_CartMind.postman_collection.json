@@ -1,0 +1,255 @@
+{
+  "info": {
+    "_postman_id": "ffaf638c-6ef0-45bd-89bf-4a2f89f6b120",
+    "name": "Swiggy_MCP_CartMind",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "46347205"
+  },
+  "item": [
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "  pm.test(\"login ok\", () => pm.response.to.have.status(200));\n  pm.environment.set(\"token\", pm.response.json().token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"email\": \"EnterEmailHere\",\r\n  \"password\": \"EnterPasswordHere\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Cart Sync",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "JSESSIONID",
+            "value": "{{JSESSIONID}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"items\": [\r\n    { \"name\": \"Amul Butter\", \"quantity\": \"1 pack\", \"estimatedPrice\": 56.0 },\r\n    { \"name\": \"Fresh Milk\", \"quantity\": \"1 litre\", \"estimatedPrice\": 30.0 }\r\n  ],\r\n  \"totalEstimatedBudget\": 86.0\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8080/api/cart/sync",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8080",
+          "path": [
+            "api",
+            "cart",
+            "sync"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Register",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"fullName\": \"EnterFullNameHere\",\r\n  \"email\": \"EnterEmailHere\",\r\n  \"password\": \"EnterPasswordHere\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "register"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Swiggy Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/cart/swiggy-status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cart",
+            "swiggy-status"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Addresses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 and array\", () => {\r\n  pm.response.to.have.status(200);\r\n  pm.expect(pm.response.json()).to.be.an(\"array\");\r\n});\r\nconst list = pm.response.json();\r\nif (list.length) pm.environment.set(\"addressId\", list[0].id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/cart/addresses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cart",
+            "addresses"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Cart Preview",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));\r\n  const r = pm.response.json();\r\n  pm.test(\"shape\", () => {\r\n    pm.expect(r).to.have.property(\"matched\");\r\n    pm.expect(r).to.have.property(\"unmatched\");\r\n    pm.expect(r).to.have.property(\"estimatedTotal\");\r\n  });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "  {\r\n    \"addressId\": \"{{addressId}}\",\r\n    \"items\": [\r\n      { \"name\": \"Milk\", \"searchQuery\": \"milk\", \"quantity\": \"2 litres\", \"count\": 2, \"estimatedPrice\": null },\r\n      { \"name\": \"Eggs\", \"searchQuery\": \"eggs\", \"quantity\": \"12\", \"count\": 1, \"estimatedPrice\": null }\r\n    ]\r\n  }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/cart/preview",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cart",
+            "preview"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Gemini API Key Test",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-goog-api-key",
+            "value": "{{geminiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "    {\r\n       \"contents\": [{ \"parts\": [{ \"text\": \"Milk 2 litres, Eggs 12\" }] }],\r\n       \"generationConfig\": {\r\n         \"responseMimeType\": \"application/json\",\r\n         \"responseJsonSchema\": {\r\n           \"type\": \"object\",\r\n           \"properties\": { \"items\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } } },\r\n           \"required\": [\"items\"]\r\n         }\r\n       }\r\n    }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
+          "protocol": "https",
+          "host": [
+            "generativelanguage",
+            "googleapis",
+            "com"
+          ],
+          "path": [
+            "v1beta",
+            "models",
+            "gemini-3-flash-preview:generateContent"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
+}
