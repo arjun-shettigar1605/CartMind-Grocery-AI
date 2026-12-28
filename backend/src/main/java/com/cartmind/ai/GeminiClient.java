@@ -5,6 +5,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -22,13 +23,17 @@ public class GeminiClient {
     private final String model;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
+    @Autowired
     public GeminiClient(@Value("${cartmind.ai.gemini.api-key}") String apiKey,
             @Value("${cartmind.ai.gemini.model}") String model) {
-        this.model = model;
-        this.restClient = RestClient.builder()
-                .baseUrl("https://generativelanguage.googleapis.com/v1beta")
-                .defaultHeader("x-goog-api-key", apiKey)
-                .build();
+        this(RestClient.builder(), apiKey, model);
+    }
+    public GeminiClient(RestClient.Builder builder, String apiKey, String model) {
+    this.model = model;
+    this.restClient = builder
+            .baseUrl("https://generativelanguage.googleapis.com/v1beta")
+            .defaultHeader("x-goog-api-key", apiKey)
+            .build();
     }
 
     public JsonNode generateContent(Map<String, Object> body) {
