@@ -1,6 +1,8 @@
 package com.cartmind.mcp;
 import com.cartmind.exception.SwiggyMcpException;
 import com.cartmind.exception.SwiggyConnectionException;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import java.net.http.HttpClient;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,7 +29,15 @@ public class SwiggyMcpClient {
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     public SwiggyMcpClient(@Value("${cartmind.mcp.swiggy-instamart-url}") String url) {
-        this.restClient = RestClient.builder().baseUrl(url).build();
+        HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_2)
+                .build();
+        this.restClient = RestClient.builder()
+                .baseUrl(url)
+                .requestFactory(new JdkClientHttpRequestFactory(httpClient))
+                .defaultHeader("User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                .build();
     }
 
     /**
@@ -92,14 +102,23 @@ public class SwiggyMcpClient {
                     .retrieve()
                     .toEntity(String.class);
         } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().value() == 401) {
+            int status = e.getStatusCode().value();
+            String respBody = e.getResponseBodyAsString();
+            log.error("Swiggy MCP HTTP {} on method={} headers={}", status, body.get("method"), e.getResponseHeaders());
+
+            if (status == 401) {
                 throw new SwiggyConnectionException("SWIGGY_TOKEN_EXPIRED",
                         "Swiggy rejected your session. Please reconnect.");
             }
-            throw new SwiggyMcpException("Swiggy MCP error " + e.getStatusCode() + ": "
-                    + e.getResponseBodyAsString(), e);
-        } catch (RestClientException e) {
-            throw new SwiggyMcpException("Could not reach Swiggy MCP: " + e.getMessage(), e);
+            if (status == 403 && respBody != null && respBody.trim().startsWith("<")) {
+                throw new SwiggyMcpException(
+                        "Swiggy blocked the request (403). Disable any VPN/proxy, wait a moment, or reconnect Swiggy.",
+                        e);
+            }
+            String snippet = (respBody != null && respBody.length() > 200)
+                    ? respBody.substring(0, 200) + "..."
+                    : respBody;
+            throw new SwiggyMcpException("Swiggy MCP error " + e.getStatusCode() + ": " + snippet, e);
         }
     }
 
